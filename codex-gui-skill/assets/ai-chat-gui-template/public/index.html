@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Codex GUI</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="apple-touch-icon" sizes="256x256" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <nav class="global-nav" aria-label="Codex">
+      <div class="nav-inner">
+        <div class="brand-lockup">
+          <div class="brand-mark">C</div>
+          <div>
+            <span>Codex GUI</span>
+            <small id="modelLabel">app-server 연결 전</small>
+          </div>
+        </div>
+        <div class="nav-status">
+          <span id="keyStatus" class="status-dot"></span>
+          <span id="keyStatusText">app-server 확인 중</span>
+        </div>
+        <button id="newChatButton" class="nav-button" type="button">새 대화</button>
+      </div>
+    </nav>
+
+    <main class="app-shell">
+      <section class="workspace-header" aria-label="작업 요약">
+        <div>
+          <p class="eyebrow">Local Workspace</p>
+          <h1>Codex 작업 대시보드</h1>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span>상태</span>
+            <strong id="sessionState">준비</strong>
+          </div>
+          <div class="summary-card">
+            <span>대화 턴</span>
+            <strong id="turnCount">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>작업 시간</span>
+            <strong id="latencyMetric">-</strong>
+          </div>
+          <div class="summary-card">
+            <span>총 토큰</span>
+            <strong id="tokenTotalMetric">-</strong>
+            <div class="mini-gauge" aria-hidden="true">
+              <span id="tokenMiniGaugeFill"></span>
+            </div>
+          </div>
+          <div class="summary-card">
+            <span>사용량 리밋</span>
+            <strong id="rateLimitMetric" class="rate-limit-summary">-</strong>
+            <div class="mini-gauge" aria-hidden="true">
+              <span id="rateLimitMiniGaugeFill"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="workstage">
+        <section class="chat-panel" aria-label="채팅">
+          <div class="chat-toolbar">
+            <div>
+              <h2>Chat</h2>
+              <p>메시지를 보내거나 `/`로 명령을 실행합니다.</p>
+            </div>
+            <div class="toolbar-stats">
+              <span>요청 <strong id="userCount">0</strong></span>
+              <span>응답 <strong id="assistantCount">0</strong></span>
+            </div>
+          </div>
+
+          <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+
+          <form id="chatForm" class="composer">
+            <div id="slashPalette" class="slash-palette" role="listbox" aria-label="Slash 명령" hidden></div>
+            <textarea
+              id="messageInput"
+              rows="1"
+              placeholder="메시지 입력 또는 / 명령"
+              autocomplete="off"
+              aria-describedby="composerHint"
+            ></textarea>
+            <button id="sendButton" class="send-button" type="submit" aria-label="보내기">
+              <span class="send-icon">↑</span>
+            </button>
+            <div id="composerHint" class="composer-hint">Enter 전송 · Shift+Enter 줄바꿈 · / 명령</div>
+          </form>
+        </section>
+
+        <aside class="inspector" aria-label="상태 대시보드">
+          <section class="panel status-panel-card">
+            <div class="panel-heading">
+              <h2>작업 상태</h2>
+              <div class="activity-line">
+                <span id="activityDot" class="activity-dot idle"></span>
+                <strong id="activityText">대기 중</strong>
+              </div>
+            </div>
+            <div class="detail-row">
+              <span>서버</span>
+              <strong id="serverLabel">확인 중</strong>
+            </div>
+            <div class="detail-row">
+              <span>Thread</span>
+              <strong id="responseId">-</strong>
+            </div>
+          </section>
+
+          <section class="panel settings-panel" aria-label="권한 설정">
+            <div class="panel-heading">
+              <h2>권한 설정</h2>
+              <strong id="permissionModeLabel">on-request</strong>
+            </div>
+            <div class="setting-group">
+              <span>승인 요청</span>
+              <div class="segmented-control" id="approvalPolicyControl">
+                <button type="button" data-value="on-request">
+                  <strong>물어보기</strong>
+                  <small>위험 작업 전 확인</small>
+                </button>
+                <button type="button" data-value="on-failure">
+                  <strong>실패하면 묻기</strong>
+                  <small>막히면 권한 요청</small>
+                </button>
+                <button type="button" data-value="never">
+                  <strong>묻지 않기</strong>
+                  <small>허용 범위 안에서만</small>
+                </button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <span>파일 접근</span>
+              <div class="segmented-control" id="sandboxControl">
+                <button type="button" data-value="read-only">
+                  <strong>읽기만</strong>
+                  <small>수정 불가</small>
+                </button>
+                <button type="button" data-value="workspace-write">
+                  <strong>작업 폴더</strong>
+                  <small>현재 폴더 수정</small>
+                </button>
+                <button type="button" data-value="danger-full-access">
+                  <strong>전체 접근</strong>
+                  <small>제한 없음</small>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section id="permissionPanel" class="panel permission-panel" aria-label="권한 요청" hidden>
+            <div class="panel-heading">
+              <h2>권한 요청</h2>
+              <strong id="permissionMethod">대기</strong>
+            </div>
+            <div class="permission-request">
+              <strong id="permissionSummary">-</strong>
+              <span id="permissionDetails">-</span>
+            </div>
+            <div id="permissionActions" class="permission-actions"></div>
+          </section>
+
+          <section class="panel progress-panel" aria-label="진행 상황">
+            <div class="panel-heading">
+              <h2>진행</h2>
+              <strong id="progressMetric" class="progress-metric">대기</strong>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <span id="progressBarFill"></span>
+            </div>
+            <div class="progress-now">
+              <span id="progressCurrent">새 요청을 기다리는 중</span>
+              <strong id="progressElapsed">-</strong>
+            </div>
+            <div id="progressSteps" class="progress-steps"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>토큰</h2>
+            </div>
+            <div class="token-gauge" aria-label="컨텍스트 토큰 사용량">
+              <div class="token-gauge-top">
+                <span>남은 토큰</span>
+                <strong id="tokenRemainingCount">-</strong>
+              </div>
+              <div class="token-gauge-track">
+                <span id="tokenGaugeFill"></span>
+              </div>
+              <div class="token-gauge-meta">
+                <span id="tokenUsedPercent">-</span>
+                <span id="tokenWindowCount">-</span>
+              </div>
+            </div>
+            <div class="detail-row">
+              <span>글자 수</span>
+              <strong id="charCount">0</strong>
+            </div>
+            <div class="detail-row">
+              <span>최근</span>
+              <strong id="lastTokenCount">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>입력</span>
+              <strong id="inputTokenCount">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>출력</span>
+              <strong id="outputTokenCount">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>캐시</span>
+              <strong id="cachedTokenCount">-</strong>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>사용량</h2>
+              <button id="refreshLimitsButton" class="panel-action" type="button">갱신</button>
+            </div>
+            <div class="token-gauge" aria-label="사용량 리밋">
+              <div class="token-gauge-top">
+                <span id="rateLimitName">리밋</span>
+                <strong id="rateLimitUsedPercent">-</strong>
+              </div>
+              <div class="token-gauge-track">
+                <span id="rateLimitGaugeFill"></span>
+              </div>
+              <div class="token-gauge-meta">
+                <span id="rateLimitWindow">-</span>
+                <span id="rateLimitReset">-</span>
+              </div>
+            </div>
+            <div class="detail-row">
+              <span>5시간</span>
+              <strong id="rateLimitPrimary">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>주간</span>
+              <strong id="rateLimitSecondary">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>플랜</span>
+              <strong id="rateLimitPlan">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>크레딧</span>
+              <strong id="rateLimitCredits">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>상태</span>
+              <strong id="rateLimitStatus">-</strong>
+            </div>
+            <div class="detail-row">
+              <span>기준</span>
+              <strong id="rateLimitUpdatedAt">-</strong>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>이벤트</h2>
+            </div>
+            <div id="eventLog" class="event-log"></div>
+          </section>
+        </aside>
+      </section>
+    </main>
+    <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
